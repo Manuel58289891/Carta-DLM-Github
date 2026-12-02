@@ -47,10 +47,28 @@
 
 <section id="login" class="hidden">
   <h1>Admin de precios · DLM</h1>
-  <p>Pega tu token de GitHub (solo la primera vez en este teléfono; se guarda aquí).</p>
-  <input id="token" type="password" placeholder="github_pat_..." autocomplete="off">
-  <p></p>
-  <button class="primary" id="saveToken">Entrar</button>
+  <form id="loginForm">
+    <p>Contraseña</p>
+    <input id="pass" type="password" autocomplete="current-password">
+    <p id="loginMsg"></p>
+    <button class="primary" type="submit">Entrar</button>
+  </form>
+  <p style="margin-top:40px"><a href="#" id="toSetup" style="color:var(--muted)">Configurar o cambiar la contraseña</a></p>
+</section>
+
+<section id="setup" class="hidden" style="padding:16px;max-width:480px;margin:auto">
+  <h1>Configurar contraseña</h1>
+  <p style="color:var(--muted);font-size:14px;line-height:1.5">Solo hace falta una vez. Pega el token de GitHub y elige una contraseña larga (mínimo 10 caracteres). El token se guarda cifrado con esa contraseña; después se entra desde cualquier teléfono solo con la contraseña.</p>
+  <form id="setupForm">
+    <p>Token de GitHub</p>
+    <input id="setupToken" type="password" placeholder="github_pat_..." autocomplete="off">
+    <p>Nueva contraseña</p>
+    <input id="setupPass" type="password" autocomplete="new-password">
+    <p>Repite la contraseña</p>
+    <input id="setupPass2" type="password" autocomplete="new-password">
+    <p id="setupMsg"></p>
+    <div class="row"><button type="button" id="cancelSetup">Cancelar</button><button class="primary" type="submit">Guardar contraseña</button></div>
+  </form>
 </section>
 
 <div id="app" class="hidden">
@@ -72,7 +90,36 @@ const API = `https://api.github.com/repos/${OWNER}/${REPO}/contents/${PATH}`;
 const $ = s => document.querySelector(s);
 let data = null, original = '', sha = null;
 
-const token = () => localStorage.getItem('dlm_token');
+const KEY_PATH = 'assets/admin-key.json';
+const KEY_URL = `https://api.github.com/repos/${OWNER}/${REPO}/contents/${KEY_PATH}`;
+const store = window.sessionStorage;
+const token = () => store.getItem('dlm_token');
+
+// --- Token cifrado con la contraseña (PBKDF2 + AES-GCM) ---
+const ITER = 600000;
+const toB64 = u => btoa(String.fromCharCode(...new Uint8Array(u)));
+const fromB64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+async function deriveKey(pass, salt, iter) {
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: iter, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+async function encryptToken(tok, pass) {
+  const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await deriveKey(pass, salt, ITER), new TextEncoder().encode(tok));
+  return { v: 1, iter: ITER, salt: toB64(salt), iv: toB64(iv), data: toB64(ct) };
+}
+async function decryptToken(box, pass) {
+  const key = await deriveKey(pass, fromB64(box.salt), box.iter);
+  const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromB64(box.iv) }, key, fromB64(box.data));
+  return new TextDecoder().decode(pt);
+}
+async function fetchKeyBox() {
+  // Archivo público del sitio; ?v= evita copias viejas en caché.
+  const r = await fetch(`./${KEY_PATH}?v=${Date.now()}`, { cache: 'no-store' });
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error('No se pudo leer la configuración (' + r.status + ')');
+  return r.json();
+}
 const headers = () => ({ Authorization: 'Bearer ' + token(), Accept: 'application/vnd.github+json' });
 const b64ToUtf8 = b => new TextDecoder().decode(Uint8Array.from(atob(b.replace(/\n/g, '')), c => c.charCodeAt(0)));
 const utf8ToB64 = s => { const bytes = new TextEncoder().encode(s); let bin = ''; bytes.forEach(b => bin += String.fromCharCode(b)); return btoa(bin); };
@@ -177,11 +224,53 @@ async function save() {
   } catch (e) { status('Error: ' + e.message, 'bad'); refreshDirty(); }
 }
 
-function showLogin() { $('#app').classList.add('hidden'); $('#login').classList.remove('hidden'); }
-function showApp() { $('#login').classList.add('hidden'); $('#app').classList.remove('hidden'); load().catch(e => status('Error: ' + e.message, 'bad')); }
+function show(id) { ['#app', '#login', '#setup'].forEach(s => $(s).classList.toggle('hidden', s !== id)); }
+function showLogin() { show('#login'); $('#pass').focus(); }
+function showApp() { show('#app'); load().catch(e => status('Error: ' + e.message, 'bad')); }
 
-$('#saveToken').onclick = () => { const t = $('#token').value.trim(); if (!t) return; localStorage.setItem('dlm_token', t); $('#token').value = ''; showApp(); };
-$('#logout').onclick = () => { if (dirty() && !confirm('Hay cambios sin guardar. ¿Salir?')) return; localStorage.removeItem('dlm_token'); showLogin(); };
+$('#loginForm').onsubmit = async e => {
+  e.preventDefault();
+  const msg = $('#loginMsg'); msg.style.color = 'var(--muted)'; msg.textContent = 'Comprobando…';
+  try {
+    const box = await fetchKeyBox();
+    if (!box) { msg.textContent = 'Aún no hay contraseña configurada (o se acaba de crear: espera 1 minuto).'; return; }
+    const tok = await decryptToken(box, $('#pass').value).catch(() => null);
+    if (!tok) { msg.style.color = 'var(--bad)'; msg.textContent = 'Contraseña incorrecta'; return; }
+    store.setItem('dlm_token', tok); $('#pass').value = ''; msg.textContent = '';
+    showApp();
+  } catch (err) { msg.style.color = 'var(--bad)'; msg.textContent = err.message; }
+};
+
+$('#toSetup').onclick = e => { e.preventDefault(); show('#setup'); };
+$('#cancelSetup').onclick = () => showLogin();
+$('#setupForm').onsubmit = async e => {
+  e.preventDefault();
+  const msg = $('#setupMsg'), tok = $('#setupToken').value.trim(), p1 = $('#setupPass').value, p2 = $('#setupPass2').value;
+  const fail = t => { msg.style.color = 'var(--bad)'; msg.textContent = t; };
+  if (!tok) return fail('Pega el token');
+  if (p1.length < 10) return fail('La contraseña debe tener al menos 10 caracteres');
+  if (p1 !== p2) return fail('Las contraseñas no coinciden');
+  msg.style.color = 'var(--muted)'; msg.textContent = 'Guardando…';
+  try {
+    const h = { Authorization: 'Bearer ' + tok, Accept: 'application/vnd.github+json' };
+    // Comprueba que el token puede leer la carta, y busca el archivo de clave si ya existe.
+    const test = await fetch(API + '?ref=' + BRANCH, { headers: h, cache: 'no-store' });
+    if (!test.ok) return fail('El token no funciona o no tiene acceso al repositorio (' + test.status + ')');
+    const cur = await fetch(KEY_URL + '?ref=' + BRANCH + '&t=' + Date.now(), { headers: h, cache: 'no-store' });
+    const keySha = cur.ok ? (await cur.json()).sha : undefined;
+    const box = await encryptToken(tok, p1);
+    const body = { message: 'Configurar contraseña del admin', content: utf8ToB64(JSON.stringify(box, null, 2) + '\n'), branch: BRANCH };
+    if (keySha) body.sha = keySha;
+    const r = await fetch(KEY_URL, { method: 'PUT', headers: h, body: JSON.stringify(body) });
+    if (!r.ok) return fail('No se pudo guardar (' + r.status + '). ¿El token tiene permiso de escritura en Contents?');
+    ['#setupToken', '#setupPass', '#setupPass2'].forEach(s => $(s).value = '');
+    store.setItem('dlm_token', tok); msg.textContent = '';
+    alert('Contraseña guardada. Desde otros teléfonos funcionará en ~1 minuto.');
+    showApp();
+  } catch (err) { fail('Error: ' + err.message); }
+};
+
+$('#logout').onclick = () => { if (dirty() && !confirm('Hay cambios sin guardar. ¿Salir?')) return; store.removeItem('dlm_token'); showLogin(); };
 $('#reload').onclick = () => { if (dirty() && !confirm('Perderás los cambios sin guardar. ¿Recargar?')) return; load().catch(e => status('Error: ' + e.message, 'bad')); };
 $('#save').onclick = save;
 $('#q').oninput = render;
