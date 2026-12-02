@@ -41,6 +41,13 @@
   #login { padding:16px; max-width:480px; margin:auto; }
   #login p { color:var(--muted); font-size:14px; line-height:1.5; }
   .hidden { display:none !important; }
+  dialog { background:var(--card); color:var(--txt); border:1px solid var(--line); border-radius:16px; padding:18px; width:min(92vw,420px); }
+  dialog::backdrop { background:#000a; }
+  dialog h2 { margin:0 0 12px; font-size:18px; }
+  dialog label { display:block; font-size:14px; color:var(--muted); margin:12px 0 6px; }
+  dialog select { width:100%; background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:10px; }
+  dialog .row { margin-top:18px; justify-content:flex-end; flex-wrap:wrap; }
+  #npMsg { color:var(--bad); font-size:14px; min-height:1em; margin:10px 0 0; }
 </style>
 </head>
 <body>
@@ -73,7 +80,7 @@
 
 <div id="app" class="hidden">
   <header>
-    <div class="row"><h1 style="flex:1">Precios · DLM</h1><button id="logout" title="Cerrar sesión">Salir</button></div>
+    <div class="row"><h1 style="flex:1">Precios · DLM</h1><button class="primary" id="newProduct">+ Producto</button><button id="logout" title="Cerrar sesión">Salir</button></div>
     <input id="q" type="search" placeholder="Buscar producto…">
   </header>
   <main id="list"></main>
@@ -84,6 +91,30 @@
   </footer>
 </div>
 
+<dialog id="npDialog">
+  <form id="npForm" method="dialog">
+    <h2>Nuevo producto</h2>
+    <label for="npName">Nombre</label>
+    <input id="npName" type="text" autocomplete="off" placeholder="Ej: Mojito de fresa">
+    <label for="npPrice">Precio (CUP)</label>
+    <input id="npPrice" type="number" inputmode="numeric" placeholder="Ej: 1200">
+    <label for="npCat">Categoría</label>
+    <select id="npCat"></select>
+    <div id="npNewCat" class="hidden">
+      <label for="npCatName">Nombre de la nueva categoría</label>
+      <input id="npCatName" type="text" autocomplete="off">
+      <label for="npCatSub">Subtítulo (opcional)</label>
+      <input id="npCatSub" type="text" autocomplete="off">
+    </div>
+    <p id="npMsg"></p>
+    <div class="row">
+      <button type="button" id="npCancel">Cancelar</button>
+      <button type="button" id="npAdd">Añadir</button>
+      <button type="submit" class="primary">Añadir y guardar</button>
+    </div>
+  </form>
+</dialog>
+
 <script>
 const OWNER = 'manuel58289891', REPO = 'Carta-DLM-Github', PATH = 'assets/products.json', BRANCH = 'master';
 const API = `https://api.github.com/repos/${OWNER}/${REPO}/contents/${PATH}`;
@@ -92,7 +123,7 @@ let data = null, original = '', sha = null;
 
 const KEY_PATH = 'assets/admin-key.json';
 const KEY_URL = `https://api.github.com/repos/${OWNER}/${REPO}/contents/${KEY_PATH}`;
-const store = window.sessionStorage;
+const store = (() => { try { return window.sessionStorage; } catch { const m = {}; return { getItem: k => m[k] ?? null, setItem: (k, v) => m[k] = v, removeItem: k => delete m[k] }; } })();
 const token = () => store.getItem('dlm_token');
 
 // --- Token cifrado con la contraseña (PBKDF2 + AES-GCM) ---
@@ -192,12 +223,7 @@ function render() {
     });
     const add = document.createElement('div'); add.className = 'add';
     add.innerHTML = '<button>+ Añadir producto</button>';
-    add.firstChild.onclick = () => {
-      const n = prompt('Nombre del producto'); if (!n) return;
-      const pr = num(prompt('Precio (solo el número)') || '');
-      c.products.push({ name: n.trim(), price: fmt(pr), available: true });
-      det.open = true; render(); refreshDirty();
-    };
+    add.firstChild.onclick = () => openNewProduct(ci);
     det.appendChild(add);
     list.appendChild(det);
   });
@@ -274,6 +300,45 @@ $('#logout').onclick = () => { if (dirty() && !confirm('Hay cambios sin guardar.
 $('#reload').onclick = () => { if (dirty() && !confirm('Perderás los cambios sin guardar. ¿Recargar?')) return; load().catch(e => status('Error: ' + e.message, 'bad')); };
 $('#save').onclick = save;
 $('#q').oninput = render;
+
+// --- Nuevo producto ---
+function openNewProduct(ci = 0) {
+  const sel = $('#npCat');
+  sel.innerHTML = data.categories.map((c, i) => `<option value="${i}">${esc(c.title)}</option>`).join('') +
+    '<option value="new">+ Nueva categoría…</option>';
+  sel.value = String(ci);
+  ['#npName', '#npPrice', '#npCatName', '#npCatSub'].forEach(s => $(s).value = '');
+  $('#npNewCat').classList.add('hidden'); $('#npMsg').textContent = '';
+  $('#npDialog').showModal(); $('#npName').focus();
+}
+$('#npCat').onchange = () => $('#npNewCat').classList.toggle('hidden', $('#npCat').value !== 'new');
+$('#npCancel').onclick = () => $('#npDialog').close();
+function addNewProduct() {
+  const name = $('#npName').value.trim(), price = num($('#npPrice').value), msg = $('#npMsg');
+  if (!name) { msg.textContent = 'Escribe el nombre'; return false; }
+  if (!price) { msg.textContent = 'Escribe el precio'; return false; }
+  let ci = $('#npCat').value;
+  if (ci === 'new') {
+    const title = $('#npCatName').value.trim();
+    if (!title) { msg.textContent = 'Escribe el nombre de la categoría'; return false; }
+    if (data.categories.some(c => c.title.toLowerCase() === title.toLowerCase())) { msg.textContent = 'Esa categoría ya existe'; return false; }
+    data.categories.push({ title, subtitle: $('#npCatSub').value.trim(), products: [] });
+    ci = data.categories.length - 1;
+  }
+  const cat = data.categories[+ci];
+  if (cat.products.some(p => p.name.toLowerCase() === name.toLowerCase()) && !confirm(`Ya existe "${name}" en ${cat.title}. ¿Añadir igual?`)) return false;
+  cat.products.push({ name, price: fmt(price), available: true });
+  $('#npDialog').close();
+  $('#q').value = '';
+  render();
+  const det = document.querySelector(`details[data-i="${ci}"]`);
+  if (det) { det.open = true; det.querySelector('.add')?.previousElementSibling?.scrollIntoView({ block: 'center' }); }
+  refreshDirty();
+  return true;
+}
+$('#npAdd').onclick = addNewProduct;
+$('#npForm').onsubmit = e => { e.preventDefault(); if (addNewProduct()) save(); };
+$('#newProduct').onclick = () => openNewProduct(0);
 window.onbeforeunload = e => { if (dirty()) { e.preventDefault(); e.returnValue = ''; } };
 
 token() ? showApp() : showLogin();
