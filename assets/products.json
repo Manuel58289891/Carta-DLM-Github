@@ -44,7 +44,7 @@
       "title": "Cocteles",
       "subtitle": "Del bar",
       "products": [
-        { "name": "Camarón", "price": "$2000", "available": true },
+        { "name": "Camarón", "price": "$3000", "available": true },
         { "name": "Langosta", "price": "$2000", "available": true }
       ]
     },
@@ -83,6 +83,7 @@
     "products": [
       { "name": "Gordon blue 230g", "price": "$4955", "available": false },
       { "name": "Fajitas Empanadas 230g", "price": "$3800", "available": true },
+     { "name": "Suprema de Pollo 230g", "price": "$3800", "available": true },
       { "name": "Fajitas encebolladas 230g", "price": "$3800", "available": true },
       { "name": "Suprema de Pollo 230g", "price": "$3600", "available": true },
       { "name": "Milanesa 230g", "price": "$4955", "available": true },
@@ -120,10 +121,10 @@
     "title": "Mar",
     "subtitle": "Del mar",
     "products": [
-      { "name": "Ceviche de Camarón 115g", "price": "$3050", "available": true },
-      { "name": "Camarón al ajillo 230g", "price": "$3150", "available": true },
-      { "name": "Camarón enchilado 230g", "price": "$3500", "available": true },
-      { "name": "Camarón rebosado 230g", "price": "$3400", "available": true },
+      { "name": "Ceviche de Camarón 115g", "price": "$3500", "available": true },
+      { "name": "Camarón al ajillo 230g", "price": "$4800", "available": true },
+      { "name": "Camarón enchilado 230g", "price": "$4900", "available": true },
+      { "name": "Camarón rebosado 230g", "price": "$4800", "available": true },
       { "name": "Bistec de langosta mariposa 300g", "price": "$3600", "available": true },
       { "name": "Enchilado de langosta 300g", "price": "$3800", "available": true },
       { "name": "Langosta Rebosada 300g", "price": "$3800", "available": true },
