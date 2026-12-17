@@ -139,8 +139,8 @@
       "title": "Postres",
       "subtitle": "Final dulce",
       "products": [
-        { "name": "Helado 2 bolas", "price": "$550", "available": true },
-        { "name": "Helado 3 bolas", "price": "$750", "available": true },
+        { "name": "Helado 2 bolas", "price": "$1000", "available": true },
+        { "name": "Helado 3 bolas", "price": "$1200", "available": true },
         { "name": "Flan", "price": "$700", "available": true },
         { "name": "Postre de la casa", "price": "$900", "available": true }
       ]
