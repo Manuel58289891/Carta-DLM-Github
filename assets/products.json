@@ -256,9 +256,9 @@
         { "name": "Whisky Red Label (con 2 Energizantes)", "price": "$22000", "available": true },
         { "name": "Tequila Rose", "price": "$35000", "available": true },
         { "name": "Vino Espumoso", "price": "$8000", "available": true },
-        { "name": "Ron Havana Club Especial (con 1 Red Bull)", "price": "$8000", "available": true },
-        { "name": "Ron Havana Club Smoky (con 1 Red Bull)", "price": "$13000", "available": true },
-        { "name": "Ron Eminente 7 años (con 1 Red Bull)", "price": "$21500", "available": true },
+        { "name": "Ron Havana Club Especial (con 1 Red Bull)", "price": "$11000", "available": true },
+        { "name": "Ron Havana Club 7 años (con 1 Red Bull)", "price": "$18000", "available": true },
+        { "name": "Ron HC Ritual 7 años (con 1 Red Bull)", "price": "$11000", "available": true },
         { "name": "Vodka Krova (con 1 caja de jugo)", "price": "$15000", "available": true },
         { "name": "Vodka Ciroc (con 1 caja de jugo)", "price": "$16500", "available": true },
         { "name": "Vodka Belvedere (con 1 caja de jugo)", "price": "$16000", "available": true },
@@ -272,7 +272,8 @@
         { "name": "Jager", "price": "$22000", "available": true },
         { "name": "Havana Club 15 Años", "price": "$120 USD", "available": true },
         { "name": "Wisky Blonde Label", "price": "$19500", "available": true },
-        { "name": "Wisky Jack Daniel's", "price": "$30000", "available": true }
+        { "name": "Wisky Jack Daniel's", "price": "$35000", "available": true },
+        { "name": "Tequila Olmeca", "price": "$22000", "available": true }
       ]
     }
   ]
