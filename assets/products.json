@@ -28,7 +28,8 @@
         { "name": "Crema de queso", "price": "$2000", "available": true },
         { "name": "Crema jamón y queso", "price": "$2400", "available": true },
         { "name": "Bolitas queso", "price": "$2200", "available": true },
-        { "name": "Picadera DLM", "price": "$5850", "available": true }
+        { "name": "Picadera DLM", "price": "$5850", "available": true },
+        { "name": "Termo Pack", "price": "$300", "available": true }
       ]
     },
     {
