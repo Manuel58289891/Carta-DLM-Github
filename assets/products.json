@@ -190,11 +190,9 @@
       "subtitle": "Refrescantes y Energéticas",
       "products": [
         { "name": "Suero de Helado", "price": "$1850", "available": true },
-        { "name": "Cerveza Beck", "price": "$750", "available": true },
+        { "name": "Cerveza Stella Artrois", "price": "$1700", "available": true },
         { "name": "Cerveza Shekels", "price": "$950", "available": true },
-        { "name": "Cerveza Windmill", "price": "$850", "available": true },
-        { "name": "Cerveza Heiniken de lata", "price": "$900", "available": true },
-        { "name": "Cerveza Cristal", "price": "$1150", "available": true },
+        { "name": "Cerveza Cristal", "price": "$1100", "available": true },
         { "name": "Cerveza Bucanero ", "price": "$1000", "available": true },
         { "name": "Cerveza Hollandia", "price": "$900", "available": true },
         { "name": "Cerveza importada", "price": "$1100", "available": true },
